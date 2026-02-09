@@ -1,0 +1,234 @@
+# Business Glossary
+# Common SaaS and analytics terms with definitions
+
+terms:
+  # =============================================================================
+  # BUSINESS MODEL TERMS
+  # =============================================================================
+  - term: SaaS
+    full_name: Software as a Service
+    definition: >
+      A software distribution model where applications are hosted in the cloud
+      and provided to customers over the internet on a subscription basis.
+    examples:
+      - Salesforce
+      - Slack
+      - Zoom
+      
+  - term: B2B
+    full_name: Business to Business
+    definition: >
+      A business model where the company sells products or services to other
+      businesses rather than individual consumers.
+    context: Most SaaS analytics platforms focus on B2B metrics.
+    
+  - term: Subscription
+    definition: >
+      A recurring payment model where customers pay periodically (monthly or
+      annually) for continued access to a product or service.
+    related_terms:
+      - MRR
+      - ARR
+      - Contract
+      
+  - term: Contract Type
+    definition: >
+      The billing frequency of a subscription. Common types are Monthly (paid
+      each month, can cancel anytime) and Annual (paid yearly, typically with
+      a discount, committed for 12 months).
+    values:
+      - Monthly
+      - Annual
+    context: Annual contracts reduce churn and improve cash flow.
+    
+  # =============================================================================
+  # CUSTOMER LIFECYCLE TERMS
+  # =============================================================================
+  - term: Customer
+    definition: >
+      An organization (company) that has an active subscription to the product.
+      In B2B SaaS, a customer typically represents a company, not an individual user.
+    related_terms:
+      - User
+      - Account
+      - Subscription
+      
+  - term: User
+    definition: >
+      An individual person who uses the product. A single customer (company)
+      may have multiple users (employees) on their subscription.
+    related_terms:
+      - Seats
+      - Active Users
+      
+  - term: Churn
+    definition: >
+      When a customer cancels their subscription and stops paying. Churn is
+      the enemy of SaaS growth and must be minimized.
+    types:
+      - Voluntary churn (customer decides to leave)
+      - Involuntary churn (payment failure)
+    related_terms:
+      - Churned MRR
+      - Customer Churn Rate
+      - Retention
+      
+  - term: Retention
+    definition: >
+      The ability to keep customers over time. High retention (low churn) is
+      essential for SaaS success. Usually expressed as a percentage.
+    related_terms:
+      - Net Revenue Retention
+      - Gross Revenue Retention
+      - Customer Churn Rate
+      
+  - term: Expansion
+    definition: >
+      When an existing customer increases their spending, typically through
+      plan upgrades, additional seats, or add-on purchases.
+    related_terms:
+      - Expansion MRR
+      - Upsell
+      - Cross-sell
+      
+  - term: Contraction
+    definition: >
+      When an existing customer decreases their spending through downgrades
+      or removing seats. Often a warning sign of future churn.
+    related_terms:
+      - Contraction MRR
+      - Downgrade
+      
+  - term: Cohort
+    definition: >
+      A group of customers who share a common characteristic, typically their
+      signup month. Cohort analysis helps track how different groups of
+      customers behave over time.
+    example: "The January 2024 cohort has 85% retention after 6 months"
+    
+  # =============================================================================
+  # PRODUCT TERMS
+  # =============================================================================
+  - term: Plan
+    definition: >
+      A subscription tier with specific features and pricing. Most SaaS products
+      offer multiple plans to serve different customer segments.
+    our_plans:
+      - name: Starter
+        mrr_range: "$40-60"
+        target: Small teams
+      - name: Professional
+        mrr_range: "$120-180"
+        target: Growing companies
+      - name: Business
+        mrr_range: "$320-480"
+        target: Established businesses
+      - name: Enterprise
+        mrr_range: "$800-1200"
+        target: Large organizations
+        
+  - term: Seats
+    definition: >
+      The number of user accounts included in a subscription. Many SaaS products
+      price based on the number of seats (users) a customer needs.
+    context: More seats generally means higher MRR.
+    
+  - term: Feature Adoption
+    definition: >
+      The extent to which customers use the available features in a product.
+      Higher feature adoption correlates with lower churn.
+    measurement: Number of distinct features used / Total features available
+    
+  # =============================================================================
+  # CUSTOMER HEALTH TERMS
+  # =============================================================================
+  - term: Customer Health Score
+    definition: >
+      A composite metric that predicts the likelihood of a customer renewing
+      or churning. Combines usage, support, payment, and sentiment signals.
+    statuses:
+      - Healthy (likely to renew, potential for expansion)
+      - Stable (expected to renew)
+      - At Risk (intervention needed)
+      
+  - term: Churn Risk
+    definition: >
+      The probability that a customer will cancel their subscription. Identified
+      through predictive modeling using usage, support, and behavioral signals.
+    tiers:
+      - Low (0-30% probability)
+      - Medium (30-60% probability)
+      - High (60-100% probability)
+      
+  - term: NPS Category
+    definition: >
+      Classification of customers based on their Net Promoter Score response.
+    categories:
+      - Promoter (score 9-10): Loyal enthusiasts who will fuel growth
+      - Passive (score 7-8): Satisfied but vulnerable to competition
+      - Detractor (score 0-6): Unhappy customers who can damage brand
+      
+  # =============================================================================
+  # SUPPORT TERMS
+  # =============================================================================
+  - term: Support Ticket
+    definition: >
+      A customer request for help or issue report. Ticket volume and severity
+      are indicators of product health and customer satisfaction.
+    priority_levels:
+      - Low
+      - Medium
+      - High
+      - Critical
+      
+  - term: Escalation
+    definition: >
+      When a support ticket is elevated to higher-level support or management,
+      typically due to customer frustration or issue severity. High escalation
+      rates indicate customer satisfaction problems.
+    context: Escalated tickets correlate with higher churn probability.
+    
+  - term: Resolution Time
+    definition: >
+      The time taken to resolve a support ticket, measured in hours.
+      Faster resolution improves customer satisfaction.
+    benchmarks:
+      - excellent: "<4 hours"
+      - good: "<24 hours"
+      - acceptable: "<72 hours"
+      - poor: ">72 hours"
+      
+  # =============================================================================
+  # DATA MODEL TERMS
+  # =============================================================================
+  - term: Dimension Table
+    definition: >
+      A table containing descriptive attributes used to filter and group facts.
+      Examples include dim_customers, dim_products, dim_dates.
+    prefix: "dim_"
+    
+  - term: Fact Table
+    definition: >
+      A table containing quantitative measurements and foreign keys to dimensions.
+      Facts record events or transactions like orders, subscriptions, or logins.
+    prefix: "fct_"
+    
+  - term: Staging Model
+    definition: >
+      An intermediate data model that cleans and standardizes raw data.
+      Staging models are 1:1 with source tables and perform minimal transformations.
+    prefix: "stg_"
+    
+  - term: Intermediate Model
+    definition: >
+      A data model that applies business logic and combines staging models.
+      Intermediate models are reusable building blocks for final analytics tables.
+    prefix: "int_"
+    
+  - term: Marts
+    definition: >
+      Final data models optimized for analytics and business intelligence.
+      Marts are the tables that end users query for insights.
+    subfolders:
+      - core (dimensional models)
+      - ml (feature store for machine learning)

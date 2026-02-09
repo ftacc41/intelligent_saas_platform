@@ -1,0 +1,89 @@
+version: 2
+
+models:
+  - name: dim_customers
+    description: >
+      Customer dimension table with all customer attributes and aggregated metrics.
+      This is the primary customer table for analytics dashboards and BI tools.
+    columns:
+      - name: customer_id
+        description: Primary key for customers
+        tests:
+          - unique
+          - not_null
+      - name: company_name
+        description: Name of the customer's company
+      - name: industry
+        description: Industry vertical
+      - name: company_size
+        description: Employee count range
+      - name: signup_date
+        description: When the customer first signed up
+        tests:
+          - not_null
+      - name: is_churned
+        description: Whether the customer has churned
+        tests:
+          - not_null
+      - name: customer_status
+        tests:
+          - accepted_values:
+              values: ['Active', 'Churned']
+      - name: health_status
+        description: Quick health indicator based on multiple signals
+        tests:
+          - accepted_values:
+              values: ['At Risk', 'Stable', 'Healthy']
+      - name: current_mrr
+        description: Current monthly recurring revenue
+        tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 0
+
+  - name: fct_mrr_movements
+    description: >
+      Fact table containing all MRR movement events.
+      Each row represents a change in MRR (new subscription, expansion, contraction, or churn).
+    columns:
+      - name: event_id
+        description: Primary key for events
+        tests:
+          - unique
+          - not_null
+      - name: customer_id
+        description: Foreign key to dim_customers
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_customers')
+              field: customer_id
+      - name: event_type
+        description: Type of MRR movement
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['new', 'expansion', 'contraction', 'churn']
+      - name: event_date
+        tests:
+          - not_null
+
+  - name: fct_monthly_metrics
+    description: >
+      Monthly aggregated SaaS metrics including MRR, customer counts, and key ratios.
+      Single source of truth for executive dashboards and investor reporting.
+    columns:
+      - name: month_start
+        description: First day of the month (primary key)
+        tests:
+          - unique
+          - not_null
+      - name: ending_mrr
+        description: MRR at end of month
+      - name: ending_arr
+        description: ARR at end of month (MRR * 12)
+      - name: net_revenue_retention
+        description: NRR - key SaaS health metric (>100% is good)
+      - name: quick_ratio
+        description: Growth efficiency ratio (>4 is excellent)
+      - name: customer_churn_rate
+        description: Percentage of customers churned in the month

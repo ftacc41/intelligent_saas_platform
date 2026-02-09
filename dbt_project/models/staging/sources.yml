@@ -1,0 +1,184 @@
+version: 2
+
+sources:
+  - name: raw
+    description: Raw data tables loaded from the data generation scripts
+    schema: raw
+    tables:
+      - name: customers
+        description: Customer master data including company information and churn status
+        columns:
+          - name: customer_id
+            description: Unique identifier for each customer
+            tests:
+              - unique
+              - not_null
+          - name: company_name
+            description: Name of the customer's company
+          - name: industry
+            description: Industry vertical of the customer
+          - name: company_size
+            description: Employee count range (1-10, 11-50, etc.)
+          - name: country
+            description: Country code where customer is located
+          - name: signup_date
+            description: Date when customer first signed up
+          - name: churn_date
+            description: Date when customer churned (null if still active)
+          - name: is_churned
+            description: Boolean flag indicating if customer has churned
+          - name: acquisition_channel
+            description: How the customer was acquired
+          - name: customer_success_tier
+            description: Level of customer success support assigned
+            
+      - name: subscriptions
+        description: Subscription records linking customers to plans
+        columns:
+          - name: subscription_id
+            description: Unique identifier for each subscription
+            tests:
+              - unique
+              - not_null
+          - name: customer_id
+            description: Foreign key to customers table
+            tests:
+              - relationships:
+                  to: source('raw', 'customers')
+                  field: customer_id
+          - name: plan_name
+            description: Name of the subscription plan
+          - name: contract_type
+            description: Monthly or Annual billing
+          - name: mrr
+            description: Monthly recurring revenue for this subscription
+          - name: start_date
+            description: When the subscription started
+          - name: end_date
+            description: When the subscription ended (null if active)
+          - name: status
+            description: Current subscription status
+          - name: seats
+            description: Number of user seats on the subscription
+          - name: discount_percent
+            description: Any discount applied to the subscription
+            
+      - name: subscription_events
+        description: MRR movement events (new, expansion, contraction, churn)
+        columns:
+          - name: event_id
+            description: Unique identifier for each event
+            tests:
+              - unique
+              - not_null
+          - name: subscription_id
+            description: Foreign key to subscriptions table
+          - name: customer_id
+            description: Foreign key to customers table
+          - name: event_date
+            description: Date when the event occurred
+          - name: event_type
+            description: Type of MRR movement
+            tests:
+              - accepted_values:
+                  values: ['new', 'expansion', 'contraction', 'churn']
+          - name: mrr_change
+            description: Amount of MRR change (positive or negative)
+          - name: mrr_before
+            description: MRR before the event
+          - name: mrr_after
+            description: MRR after the event
+            
+      - name: product_usage
+        description: Weekly aggregated product usage metrics
+        columns:
+          - name: customer_id
+            description: Foreign key to customers table
+          - name: week_start_date
+            description: Start date of the usage week
+          - name: total_logins
+            description: Total number of logins during the week
+          - name: unique_users
+            description: Number of unique users who logged in
+          - name: features_used
+            description: Count of distinct features used
+          - name: api_calls
+            description: Total API calls made
+          - name: session_duration_minutes
+            description: Average session duration in minutes
+          - name: pages_viewed
+            description: Total pages viewed
+            
+      - name: support_tickets
+        description: Customer support ticket history
+        columns:
+          - name: ticket_id
+            description: Unique identifier for each ticket
+            tests:
+              - unique
+              - not_null
+          - name: customer_id
+            description: Foreign key to customers table
+          - name: created_date
+            description: When the ticket was created
+          - name: category
+            description: Type/category of the support request
+          - name: priority
+            description: Ticket priority level
+          - name: status
+            description: Current ticket status
+          - name: resolution_hours
+            description: Hours taken to resolve the ticket
+          - name: is_escalated
+            description: Whether the ticket was escalated
+          - name: satisfaction_score
+            description: Customer satisfaction rating (1-5)
+            
+      - name: nps_surveys
+        description: Net Promoter Score survey responses
+        columns:
+          - name: survey_id
+            description: Unique identifier for each survey response
+            tests:
+              - unique
+              - not_null
+          - name: customer_id
+            description: Foreign key to customers table
+          - name: survey_date
+            description: Date when survey was completed
+          - name: score
+            description: NPS score (0-10)
+          - name: category
+            description: Promoter, Passive, or Detractor
+            tests:
+              - accepted_values:
+                  values: ['Promoter', 'Passive', 'Detractor']
+          - name: has_comment
+            description: Whether customer left a comment
+          - name: comment
+            description: Optional text feedback
+            
+      - name: invoices
+        description: Billing and payment history
+        columns:
+          - name: invoice_id
+            description: Unique identifier for each invoice
+            tests:
+              - unique
+              - not_null
+          - name: customer_id
+            description: Foreign key to customers table
+          - name: subscription_id
+            description: Foreign key to subscriptions table
+          - name: invoice_date
+            description: Date invoice was generated
+          - name: due_date
+            description: Payment due date
+          - name: payment_date
+            description: Actual payment date
+          - name: amount
+            description: Invoice amount
+          - name: status
+            description: Payment status
+          - name: payment_method
+            description: How the invoice was paid

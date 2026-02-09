@@ -1,0 +1,114 @@
+version: 2
+
+models:
+  - name: stg_saas__customers
+    description: Staged customer data with standardized types and basic derivations
+    columns:
+      - name: customer_id
+        description: Primary key for customers
+        tests:
+          - unique
+          - not_null
+      - name: signup_date
+        tests:
+          - not_null
+      - name: is_churned
+        tests:
+          - not_null
+      - name: customer_status
+        tests:
+          - accepted_values:
+              values: ['Active', 'Churned']
+
+  - name: stg_saas__subscriptions
+    description: Staged subscription data with calculated ARR and duration
+    columns:
+      - name: subscription_id
+        description: Primary key for subscriptions
+        tests:
+          - unique
+          - not_null
+      - name: customer_id
+        tests:
+          - not_null
+          - relationships:
+              to: ref('stg_saas__customers')
+              field: customer_id
+      - name: mrr
+        tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 0
+
+  - name: stg_saas__subscription_events
+    description: Staged MRR movement events
+    columns:
+      - name: event_id
+        description: Primary key for events
+        tests:
+          - unique
+          - not_null
+      - name: event_type
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['new', 'expansion', 'contraction', 'churn']
+
+  - name: stg_saas__product_usage
+    description: Staged weekly product usage metrics
+    columns:
+      - name: customer_id
+        tests:
+          - not_null
+      - name: week_start_date
+        tests:
+          - not_null
+      - name: total_logins
+        tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 0
+
+  - name: stg_saas__support_tickets
+    description: Staged support ticket data
+    columns:
+      - name: ticket_id
+        description: Primary key for tickets
+        tests:
+          - unique
+          - not_null
+      - name: customer_id
+        tests:
+          - not_null
+      - name: resolution_hours
+        tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 0
+
+  - name: stg_saas__nps_surveys
+    description: Staged NPS survey responses
+    columns:
+      - name: survey_id
+        description: Primary key for surveys
+        tests:
+          - unique
+          - not_null
+      - name: nps_score
+        tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 0
+              max_value: 10
+
+  - name: stg_saas__invoices
+    description: Staged invoice and payment data
+    columns:
+      - name: invoice_id
+        description: Primary key for invoices
+        tests:
+          - unique
+          - not_null
+      - name: invoice_amount
+        tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 0

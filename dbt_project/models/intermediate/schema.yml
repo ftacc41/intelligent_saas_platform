@@ -1,0 +1,73 @@
+version: 2
+
+models:
+  - name: int_customer_usage_metrics
+    description: >
+      Aggregated product usage metrics at the customer level across multiple time windows.
+      Used for both analytics dashboards and ML feature engineering.
+    columns:
+      - name: customer_id
+        description: Primary key
+        tests:
+          - unique
+          - not_null
+      - name: logins_l30d
+        description: Total logins in the last 30 days
+      - name: login_trend_l30d
+        description: Percent change in logins vs previous 30 days
+      - name: days_since_last_usage
+        description: Days since the customer last used the product
+
+  - name: int_customer_support_metrics
+    description: >
+      Aggregated support ticket metrics at the customer level.
+      High ticket volume and escalations often indicate churn risk.
+    columns:
+      - name: customer_id
+        description: Primary key
+        tests:
+          - unique
+          - not_null
+      - name: tickets_l90d
+        description: Number of support tickets in last 90 days
+      - name: escalation_rate
+        description: Percentage of tickets that were escalated
+      - name: avg_satisfaction_l90d
+        description: Average satisfaction score for recent tickets
+
+  - name: int_customer_nps_metrics
+    description: >
+      Aggregated NPS survey metrics at the customer level.
+      Tracks customer sentiment and trends over time.
+    columns:
+      - name: customer_id
+        description: Primary key
+        tests:
+          - unique
+          - not_null
+      - name: latest_nps_score
+        description: Most recent NPS score (0-10)
+      - name: nps_trend
+        description: Whether NPS is Improving, Declining, or Stable
+      - name: detractor_rate
+        description: Percentage of surveys where customer was a detractor
+
+  - name: int_customer_revenue_metrics
+    description: >
+      Aggregated revenue and billing metrics at the customer level.
+      Includes MRR, lifetime value, and payment behavior.
+    columns:
+      - name: customer_id
+        description: Primary key
+        tests:
+          - unique
+          - not_null
+      - name: current_mrr
+        description: Current monthly recurring revenue
+        tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 0
+      - name: total_revenue_lifetime
+        description: Total revenue collected from this customer
+      - name: late_payment_rate
+        description: Percentage of invoices paid late

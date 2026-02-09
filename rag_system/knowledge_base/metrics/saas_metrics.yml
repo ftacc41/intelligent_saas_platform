@@ -1,0 +1,296 @@
+# SaaS Metrics Knowledge Base
+# This file contains definitions and context for key SaaS metrics
+
+metrics:
+  # =============================================================================
+  # REVENUE METRICS
+  # =============================================================================
+  - name: mrr
+    display_name: Monthly Recurring Revenue (MRR)
+    category: Revenue
+    definition: >
+      Monthly Recurring Revenue is the predictable revenue from active subscriptions,
+      normalized to a monthly amount. It represents the foundation of a SaaS business's
+      revenue model and is the most important metric for measuring growth.
+    calculation: SUM(subscription.mrr) WHERE subscription.status = 'active'
+    unit: USD
+    granularity: monthly
+    interpretation: >
+      Higher MRR indicates a healthier business. Look for consistent month-over-month
+      growth. A sudden drop may indicate churn issues.
+    related_metrics:
+      - arr
+      - net_mrr_change
+      - new_mrr
+    good_values: "Growing 10-15% month-over-month for early stage, 5-10% for growth stage"
+    
+  - name: arr
+    display_name: Annual Recurring Revenue (ARR)
+    category: Revenue
+    definition: >
+      Annual Recurring Revenue is MRR multiplied by 12. It represents the annualized
+      value of all active subscriptions and is commonly used by investors to value
+      SaaS companies.
+    calculation: MRR * 12
+    unit: USD
+    granularity: yearly
+    interpretation: >
+      ARR is the primary metric for SaaS valuation. Companies are often valued at
+      multiples of ARR (typically 5-15x for healthy SaaS businesses).
+    related_metrics:
+      - mrr
+    
+  - name: new_mrr
+    display_name: New MRR
+    category: Revenue
+    definition: >
+      New MRR is the recurring revenue from new customers acquired during a period.
+      It represents the company's ability to attract new business.
+    calculation: SUM(mrr_change) WHERE event_type = 'new'
+    unit: USD
+    granularity: monthly
+    interpretation: >
+      Healthy New MRR growth indicates effective sales and marketing. Should be
+      monitored alongside customer acquisition cost (CAC) to ensure efficient growth.
+    related_metrics:
+      - mrr
+      - expansion_mrr
+      - net_mrr_change
+      
+  - name: expansion_mrr
+    display_name: Expansion MRR
+    category: Revenue
+    definition: >
+      Expansion MRR is the additional recurring revenue from existing customers
+      through upgrades, upsells, or add-ons. It's a key driver of negative churn
+      and efficient growth.
+    calculation: SUM(mrr_change) WHERE event_type = 'expansion'
+    unit: USD
+    granularity: monthly
+    interpretation: >
+      Strong expansion MRR indicates product-market fit and customer satisfaction.
+      Best-in-class SaaS companies generate more expansion revenue than new revenue.
+    related_metrics:
+      - net_revenue_retention
+      - contraction_mrr
+      
+  - name: contraction_mrr
+    display_name: Contraction MRR
+    category: Revenue
+    definition: >
+      Contraction MRR is the revenue lost from existing customers who downgrade
+      their subscriptions. It's a warning sign of customer dissatisfaction.
+    calculation: ABS(SUM(mrr_change)) WHERE event_type = 'contraction'
+    unit: USD
+    granularity: monthly
+    interpretation: >
+      High contraction MRR often precedes churn. Investigate customers who downgrade
+      to understand their concerns and prevent full churn.
+    related_metrics:
+      - churned_mrr
+      - net_revenue_retention
+      
+  - name: churned_mrr
+    display_name: Churned MRR
+    category: Revenue
+    definition: >
+      Churned MRR is the recurring revenue lost from customers who cancelled their
+      subscriptions. This is the most critical metric to minimize.
+    calculation: ABS(SUM(mrr_change)) WHERE event_type = 'churn'
+    unit: USD
+    granularity: monthly
+    interpretation: >
+      Every dollar of churned MRR must be replaced by new business. High churn
+      creates a "leaky bucket" that makes growth increasingly difficult.
+    related_metrics:
+      - gross_revenue_churn_rate
+      - customer_churn_rate
+      
+  - name: net_mrr_change
+    display_name: Net MRR Change
+    category: Revenue
+    definition: >
+      Net MRR Change is the total change in MRR for a period, accounting for
+      new, expansion, contraction, and churned revenue.
+    calculation: new_mrr + expansion_mrr - contraction_mrr - churned_mrr
+    unit: USD
+    granularity: monthly
+    interpretation: >
+      Positive net MRR change means the business is growing. The goal is to have
+      new + expansion significantly exceed contraction + churn.
+    related_metrics:
+      - mrr
+      - quick_ratio
+      
+  # =============================================================================
+  # CHURN METRICS
+  # =============================================================================
+  - name: customer_churn_rate
+    display_name: Customer Churn Rate
+    category: Churn
+    definition: >
+      Customer Churn Rate is the percentage of customers who cancelled their
+      subscriptions during a period. It measures customer retention.
+    calculation: churned_customers / starting_customers
+    unit: Percentage
+    granularity: monthly
+    interpretation: >
+      Lower is better. Best-in-class SaaS companies achieve <2% monthly churn
+      (i.e., >98% monthly retention). Enterprise products typically have lower
+      churn than SMB-focused products.
+    good_values: "<2% monthly for enterprise, <5% for SMB"
+    related_metrics:
+      - gross_revenue_churn_rate
+      - net_revenue_retention
+      
+  - name: gross_revenue_churn_rate
+    display_name: Gross Revenue Churn Rate
+    category: Churn
+    definition: >
+      Gross Revenue Churn Rate is the percentage of MRR lost to churn and
+      contraction during a period, before accounting for expansion.
+    calculation: (contraction_mrr + churned_mrr) / starting_mrr
+    unit: Percentage
+    granularity: monthly
+    interpretation: >
+      This shows the total revenue leakage. Even with high expansion, high gross
+      churn indicates underlying product or market fit issues.
+    good_values: "<3% monthly"
+    related_metrics:
+      - net_revenue_retention
+      - customer_churn_rate
+      
+  # =============================================================================
+  # RETENTION METRICS
+  # =============================================================================
+  - name: net_revenue_retention
+    display_name: Net Revenue Retention (NRR)
+    category: Retention
+    definition: >
+      Net Revenue Retention measures the percentage of revenue retained from
+      existing customers over a period, including expansion and contraction.
+      This is the most important metric for SaaS business health.
+    calculation: (starting_mrr + expansion_mrr - contraction_mrr - churned_mrr) / starting_mrr
+    unit: Percentage
+    granularity: monthly
+    interpretation: >
+      NRR > 100% means you're growing even without new customers (negative churn).
+      This is the holy grail of SaaS. Best companies achieve 120-140% NRR.
+    good_values: ">100% (ideally >120% for enterprise SaaS)"
+    related_metrics:
+      - gross_revenue_retention
+      - expansion_mrr
+      
+  - name: gross_revenue_retention
+    display_name: Gross Revenue Retention (GRR)
+    category: Retention
+    definition: >
+      Gross Revenue Retention measures the percentage of revenue retained from
+      existing customers, excluding expansion. It shows the baseline retention
+      before upsell efforts.
+    calculation: (starting_mrr - contraction_mrr - churned_mrr) / starting_mrr
+    unit: Percentage
+    granularity: monthly
+    interpretation: >
+      GRR caps at 100% (you can't retain more than you started with without expansion).
+      Best-in-class is >90% GRR, meaning minimal downgrades and churn.
+    good_values: ">90%"
+    related_metrics:
+      - net_revenue_retention
+      
+  # =============================================================================
+  # EFFICIENCY METRICS
+  # =============================================================================
+  - name: quick_ratio
+    display_name: Quick Ratio
+    category: Efficiency
+    definition: >
+      Quick Ratio measures growth efficiency by comparing revenue gains to losses.
+      It shows how efficiently you're growing relative to churn.
+    calculation: (new_mrr + expansion_mrr) / (contraction_mrr + churned_mrr)
+    unit: Ratio
+    granularity: monthly
+    interpretation: >
+      Higher is better. A Quick Ratio of 4 means you add $4 for every $1 lost.
+      Below 1 means you're shrinking. Above 4 is excellent.
+    good_values: ">4 is excellent, >2 is healthy, <1 is declining"
+    related_metrics:
+      - net_mrr_change
+      - net_revenue_retention
+      
+  - name: customer_lifetime_value
+    display_name: Customer Lifetime Value (CLV/LTV)
+    category: Customer Value
+    definition: >
+      Customer Lifetime Value is the total revenue a customer generates over the
+      entire relationship with your company. For SaaS, this is typically the sum
+      of all subscription payments (invoices paid) during the customer lifecycle.
+      CLV can be calculated per customer or averaged by segment.
+    calculation: SUM(invoice_amount) per customer, or AVG(total_revenue_lifetime) by segment
+    unit: USD
+    granularity: per customer or by segment
+    interpretation: >
+      Higher CLV indicates more valuable customer segments. Compare CLV across
+      industry, company size, plan tier, or acquisition channel to identify
+      your most profitable segments. CLV should exceed CAC (customer acquisition cost).
+    related_metrics:
+      - arpu
+      - total_revenue_lifetime
+      - mrr
+    segmentation: >
+      CLV is commonly analyzed by segment: industry, company_size, current_plan,
+      acquisition_channel, tenure_bucket, or customer_success_tier. Each segment
+      can show average LTV and total LTV to guide go-to-market and retention focus.
+
+  - name: arpu
+    display_name: Average Revenue Per User (ARPU)
+    category: Efficiency
+    definition: >
+      Average Revenue Per User is the average MRR per customer. It indicates
+      pricing power and customer value.
+    calculation: total_mrr / total_active_customers
+    unit: USD
+    granularity: monthly
+    interpretation: >
+      Growing ARPU indicates successful upselling or moving upmarket.
+      Declining ARPU may indicate pricing pressure or moving downmarket.
+    related_metrics:
+      - current_mrr
+      - customer_lifetime_value
+      
+  # =============================================================================
+  # CUSTOMER HEALTH METRICS
+  # =============================================================================
+  - name: nps
+    display_name: Net Promoter Score (NPS)
+    category: Customer Health
+    definition: >
+      Net Promoter Score measures customer loyalty by asking how likely they are
+      to recommend your product (0-10). Respondents are categorized as Promoters
+      (9-10), Passives (7-8), or Detractors (0-6).
+    calculation: percentage_promoters - percentage_detractors
+    unit: Score (-100 to 100)
+    granularity: quarterly
+    interpretation: >
+      Positive NPS means more promoters than detractors. NPS is a leading indicator
+      of churn - detractors are much more likely to cancel.
+    good_values: ">50 is excellent, >30 is good, <0 is concerning"
+    related_metrics:
+      - customer_churn_rate
+      
+  - name: engagement_score
+    display_name: Engagement Score
+    category: Customer Health
+    definition: >
+      Engagement Score is a composite metric measuring how actively a customer
+      uses the product. It combines usage frequency, feature adoption, and
+      other engagement signals.
+    calculation: Weighted combination of login frequency, features used, and NPS
+    unit: Score (0-1)
+    granularity: daily
+    interpretation: >
+      Higher engagement correlates with lower churn risk. Customers with declining
+      engagement should be flagged for proactive outreach.
+    related_metrics:
+      - churn_probability
+      - days_since_last_usage

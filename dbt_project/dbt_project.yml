@@ -1,0 +1,58 @@
+name: 'intelligent_saas_analytics'
+version: '1.0.0'
+config-version: 2
+
+profile: 'intelligent_saas_analytics'
+
+model-paths: ["models"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+snapshot-paths: ["snapshots"]
+
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+vars:
+  # Analysis date - use data end date for synthetic data, prevents future-date lookups
+  # Set to your data's end date; synthetic data ends 2024-12-31
+  as_of_date: "2024-12-31"
+  
+  # Feature engineering windows
+  lookback_days_short: 30
+  lookback_days_medium: 90
+  lookback_days_long: 180
+
+models:
+  intelligent_saas_analytics:
+    +materialized: view
+    
+    staging:
+      +materialized: view
+      +schema: staging
+      +tags: ['staging']
+      
+    intermediate:
+      +materialized: view
+      +schema: intermediate
+      +tags: ['intermediate']
+      
+    marts:
+      +materialized: table
+      +schema: marts
+      
+      core:
+        +tags: ['core', 'marts']
+        
+      ml:
+        +tags: ['ml', 'feature_store', 'marts']
+
+seeds:
+  intelligent_saas_analytics:
+    +schema: seeds
+
+tests:
+  +severity: warn
+  +store_failures: true

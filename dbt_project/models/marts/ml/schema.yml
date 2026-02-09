@@ -1,0 +1,63 @@
+version: 2
+
+models:
+  - name: ml_customer_features
+    description: >
+      ML Feature Store: Comprehensive customer-level features for churn prediction.
+      This table contains all engineered features including usage patterns, support metrics,
+      NPS sentiment, and revenue indicators. Features are designed to be point-in-time
+      correct to prevent data leakage during model training.
+    columns:
+      - name: customer_id
+        description: Primary key - unique customer identifier
+        tests:
+          - unique
+          - not_null
+      - name: churn_label
+        description: Target variable - 1 if customer churned, 0 otherwise
+        tests:
+          - not_null
+          - accepted_values:
+              values: [true, false]
+      - name: tenure_days
+        description: Number of days since customer signup
+        tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 0
+      - name: engagement_score
+        description: Composite engagement score (0-1) based on usage, features, and NPS
+        tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 0
+              max_value: 1.5
+      - name: risk_score
+        description: Composite risk score (0-1) higher means more likely to churn
+        tests:
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 0
+              max_value: 1
+
+  - name: ml_training_dataset
+    description: >
+      Final training dataset for churn prediction model. This table is the direct input
+      to the ML training pipeline. It includes:
+      - Properly handled null values
+      - Only valid samples (sufficient history)
+      - All numeric and categorical features needed for modeling
+    columns:
+      - name: customer_id
+        description: Primary key - unique customer identifier
+        tests:
+          - unique
+          - not_null
+      - name: churn_label
+        description: Target variable for binary classification
+        tests:
+          - not_null
+      - name: tenure_days
+        description: Customer tenure in days (minimum 30 for valid samples)
+        tests:
+          - not_null
+          - dbt_expectations.expect_column_values_to_be_between:
+              min_value: 30

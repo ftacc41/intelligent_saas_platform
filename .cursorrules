@@ -1,0 +1,435 @@
+# Intelligent SaaS Analytics Platform - Cursor Rules
+
+## Project Context
+
+This is an analytics engineering portfolio project that combines:
+- Traditional analytics engineering (dbt, data modeling)
+- Machine learning (churn prediction)
+- LLM/RAG systems (natural language Q&A)
+
+The goal is to demonstrate production-grade practices that would impress senior engineers and hiring managers.
+
+---
+
+## Project State (Agent Context)
+
+**Last updated: 2026-02-07** - Use this section when onboarding to the project or debugging.
+
+### Implementation Status
+- **Data generation**: Working. Generates 7 tables to `data/raw/` and `data/warehouse/analytics.duckdb`
+- **dbt pipeline**: 16 models (staging, intermediate, marts/core, marts/ml). All working.
+- **ML training**: Logistic Regression trained and saved. XGBoost optional (requires `brew install libomp` on Mac).
+- **RAG system**: Knowledge base + data handlers. Indexing needs network (HuggingFace). Q&A works with fallback when Ollama unavailable.
+- **Streamlit app**: 3 pages - Churn Dashboard, Ask Your Data, Model Insights.
+
+### DuckDB Schema (Critical)
+- **Raw data**: `raw.customers`, `raw.subscriptions`, etc.
+- **Staging**: `staging.stg_saas__customers`, etc.
+- **Intermediate**: `intermediate.int_customer_*`
+- **Marts**: `marts.dim_customers`, `marts.fct_mrr_movements`, `marts.fct_monthly_metrics`
+- **ML tables**: `marts.ml_customer_features`, `marts.ml_training_dataset` (NOT `ml.*` - dbt uses `marts` schema for all marts)
+- **Predictions**: `predictions.churn_predictions` (created by batch prediction, may not exist)
+
+### Key Implementation Details
+1. **as_of_date**: dbt uses `var("as_of_date", "2024-12-31")` for reference dates. Synthetic data ends 2024-12-31. Using `current_date` breaks usage metrics for active customers (no future data).
+2. **ML training data**: Reads from `marts.ml_training_dataset`. Requires both churned and active customers - as_of_date fix ensures this.
+3. **Streamlit caching**: Use `_model` (leading underscore) for unhashable args like sklearn Pipeline in `@st.cache_data` to avoid `UnhashableParamError`.
+4. **RAG data handlers**: `qa_chain.py` has `_get_ltv_by_segment()` for "lifetime value by segment" questions. Triggers on keywords: lifetime, ltv, clv, segment.
+5. **DuckDB lock**: Stop Streamlit (and any process with DuckDB open) before running `dbt run` - otherwise "Conflicting lock" error.
+
+### Run Order
+1. `python -m data_generation.generate_saas_data`
+2. `cd dbt_project && dbt deps && dbt run`
+3. `python -m ml_pipeline.training.train`
+4. `python -m rag_system.indexing.index_builder` (needs network)
+5. `streamlit run app/streamlit_app.py`
+
+### Known Gotchas
+- XGBoost fails on Mac without `brew install libomp` - training falls back to Logistic Regression only.
+- RAG indexing (sentence-transformers) needs network to download model from HuggingFace.
+- predictions.churn_predictions table created by `ml_pipeline.prediction.predict` - Churn Dashboard uses `risk_score` from ml_customer_features when absent.
+
+---
+
+## General Coding Standards
+
+### Python Style
+- Follow PEP 8 with a line length of 88 characters (Black formatter)
+- Use type hints for all function signatures
+- Write docstrings for all public functions and classes (Google style)
+- Prefer explicit over implicit - clarity over cleverness
+- Use pathlib.Path instead of os.path for file operations
+
+### Naming Conventions
+- Variables and functions: `snake_case`
+- Classes: `PascalCase`
+- Constants: `UPPER_SNAKE_CASE`
+- Private methods/variables: `_leading_underscore`
+- Files: `snake_case.py`
+
+### Code Organization
+- Keep functions under 50 lines; extract helper functions if longer
+- One class per file for major components
+- Group imports: stdlib, third-party, local (with blank lines between)
+- Use `__init__.py` to expose public interfaces
+
+---
+
+## dbt Standards
+
+### Model Naming
+- Staging: `stg_{source}_{table}` (e.g., `stg_saas_customers`)
+- Intermediate: `int_{concept}_{verb}` (e.g., `int_customer_metrics_aggregated`)
+- Marts Core: `dim_{entity}` or `fct_{event}` (e.g., `dim_customers`, `fct_mrr_movements`)
+- Marts ML: `ml_{purpose}` (e.g., `ml_customer_features`, `ml_training_dataset`)
+
+### Model Organization
+```
+models/
+├── staging/          # 1:1 with source, light transformations only
+├── intermediate/     # Business logic, joins, complex calculations
+└── marts/
+    ├── core/         # Dimensional models for BI
+    └── ml/           # Feature store for ML
+```
+
+### SQL Style (dbt)
+- Use lowercase for SQL keywords
+- Use CTEs liberally - one logical step per CTE
+- Name CTEs descriptively (not `cte1`, `cte2`)
+- Always qualify column names with table aliases in joins
+- Put each column on its own line in SELECT statements
+- Use trailing commas in column lists
+
+Example:
+```sql
+with customers as (
+    select * from {{ ref('stg_saas_customers') }}
+),
+
+subscriptions as (
+    select * from {{ ref('stg_saas_subscriptions') }}
+),
+
+customer_revenue as (
+    select
+        c.customer_id,
+        c.customer_name,
+        c.signup_date,
+        sum(s.mrr) as total_mrr,
+        count(s.subscription_id) as subscription_count,
+    from customers as c
+    left join subscriptions as s
+        on c.customer_id = s.customer_id
+    group by 1, 2, 3
+)
+
+select * from customer_revenue
+```
+
+### dbt Testing Requirements
+- Every model MUST have at least one test
+- All primary keys: `unique` and `not_null`
+- All foreign keys: `relationships` test
+- Business logic: custom tests or `dbt_expectations`
+- Target 95%+ test coverage on marts layer
+
+### dbt Documentation
+- Every model needs a description in schema.yml
+- Document all columns in marts layer
+- Use `doc` blocks for reusable descriptions
+- Keep metric definitions in dedicated YAML files
+
+---
+
+## ML Pipeline Standards
+
+### Feature Engineering
+- All features should be computed in dbt when possible (SQL-first)
+- Python feature engineering only for complex transformations
+- Document feature rationale in code comments
+- Use consistent naming: `{metric}_{aggregation}_{window}` (e.g., `logins_avg_l30d`)
+
+### Model Development
+- Start with simple interpretable models (LogisticRegression)
+- Document baseline metrics before trying complex models
+- Use MLflow for ALL experiments - no ad-hoc training
+- Always set random seeds for reproducibility
+
+### MLflow Usage
+```python
+import mlflow
+
+with mlflow.start_run(run_name="experiment_name"):
+    mlflow.log_params({
+        "model_type": "xgboost",
+        "n_estimators": 100,
+        "max_depth": 5,
+    })
+    
+    # Training code here
+    
+    mlflow.log_metrics({
+        "auc": auc_score,
+        "precision": precision,
+        "recall": recall,
+    })
+    
+    mlflow.sklearn.log_model(model, "model")
+```
+
+### Evaluation Requirements
+- Always report: AUC, Precision, Recall, F1
+- Include confusion matrix visualization
+- Log feature importance
+- Test on holdout set (time-based split for time series)
+
+### Model Artifacts
+- Save models in `ml_pipeline/models/`
+- Use descriptive names: `churn_model_v1_20240115.pkl`
+- Create model cards documenting training data, features, metrics
+
+---
+
+## RAG System Standards
+
+### Knowledge Base
+- Store metric definitions in YAML format
+- Use consistent structure for all documents
+- Include examples in definitions where helpful
+- Keep documents focused and chunking-friendly
+
+Example metric definition:
+```yaml
+metrics:
+  - name: mrr
+    display_name: Monthly Recurring Revenue
+    definition: >
+      The predictable revenue from active subscriptions,
+      normalized to a monthly amount. Calculated as the sum
+      of all active subscription MRR values.
+    calculation: SUM(subscription.mrr) WHERE subscription.status = 'active'
+    unit: USD
+    granularity: monthly
+    related_metrics:
+      - arr
+      - net_mrr_change
+    example_values:
+      - context: "Healthy SaaS startup"
+        value: "$500,000"
+```
+
+### Chunking Strategy
+- Target 500 tokens per chunk
+- Overlap 50 tokens between chunks
+- Keep logical units together (don't split metric definitions)
+- Include metadata with each chunk (source, type)
+
+### Prompt Engineering
+- Keep system prompts concise but comprehensive
+- Include explicit instructions about citing sources
+- Tell the model to admit when it doesn't know
+- Test prompts with adversarial questions
+
+### RAG Evaluation
+- Create a test set of 20+ question-answer pairs
+- Measure retrieval quality (are right docs retrieved?)
+- Measure answer quality (is the answer correct?)
+- Log failed queries for improvement
+
+---
+
+## Streamlit App Standards
+
+### Page Structure
+- Use `st.set_page_config()` at the top of each page
+- Implement consistent sidebar across pages
+- Use `st.cache_data` and `st.cache_resource` appropriately
+- Handle loading states with `st.spinner`
+
+### UI/UX Guidelines
+- Use clear, descriptive headers
+- Provide context before asking for input
+- Show loading indicators for slow operations
+- Handle errors gracefully with user-friendly messages
+- Use columns for side-by-side layouts
+- Keep the interface clean - less is more
+
+### Performance
+- Cache database connections with `st.cache_resource`
+- Cache query results with `st.cache_data`
+- Lazy load heavy components
+- Use session state for user inputs that persist
+
+Example:
+```python
+import streamlit as st
+
+st.set_page_config(
+    page_title="Churn Dashboard",
+    page_icon="📊",
+    layout="wide",
+)
+
+@st.cache_resource
+def get_database_connection():
+    return duckdb.connect("data/warehouse/analytics.duckdb")
+
+@st.cache_data(ttl=3600)
+def load_churn_predictions():
+    conn = get_database_connection()
+    return conn.execute("SELECT * FROM churn_predictions").df()
+```
+
+---
+
+## Testing Standards
+
+### Test Organization
+```
+tests/
+├── unit/              # Fast, isolated tests
+├── integration/       # Tests with dependencies
+└── fixtures/          # Shared test data
+```
+
+### What to Test
+- Data generation: Output schema and distributions
+- ML pipeline: Feature engineering, model training, prediction
+- RAG system: Retrieval accuracy, response quality
+- dbt: Use dbt's native testing framework
+
+### Test Naming
+- Test functions: `test_{what}_{condition}_{expectation}`
+- Example: `test_churn_model_high_risk_customer_predicts_above_threshold`
+
+### Minimum Coverage
+- Unit tests for all utility functions
+- Integration tests for pipeline components
+- End-to-end tests for critical paths
+
+---
+
+## Git Workflow
+
+### Branch Naming
+- Features: `feature/{short-description}`
+- Fixes: `fix/{short-description}`
+- Experiments: `experiment/{description}`
+
+### Commit Messages
+- Use conventional commits format
+- Types: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`
+- Example: `feat(ml): add feature importance logging to training pipeline`
+
+### What NOT to Commit
+- `.env` files with secrets
+- Large data files (use `.gitignore`)
+- MLflow artifacts (configure external storage)
+- `__pycache__` directories
+- `.duckdb` files (unless intentionally seeding)
+
+---
+
+## Documentation Standards
+
+### Code Documentation
+- Docstrings for all public functions
+- Inline comments for complex logic only
+- Type hints as documentation
+
+### Project Documentation
+- README.md: Quick start, architecture overview
+- PROJECT_PLAN.md: Detailed design decisions
+- docs/: Deep dives on specific topics
+
+### Self-Documenting Code
+- Prefer clear variable names over comments
+- Extract well-named functions instead of commenting blocks
+- Use enums and constants for magic values
+
+---
+
+## Error Handling
+
+### General Approach
+- Fail fast and loud during development
+- Handle errors gracefully in production/app code
+- Log errors with context (use `loguru`)
+- Never silently swallow exceptions
+
+### Logging
+```python
+from loguru import logger
+
+logger.info("Starting model training", extra={"n_samples": len(X)})
+logger.warning("Missing values detected", extra={"columns": missing_cols})
+logger.error("Model training failed", extra={"error": str(e)})
+```
+
+---
+
+## Performance Considerations
+
+### Data Processing
+- Use DuckDB for analytical queries (it's fast)
+- Prefer SQL over pandas for aggregations
+- Use appropriate data types (int32 vs int64, etc.)
+- Profile slow queries before optimizing
+
+### ML Pipeline
+- Cache expensive computations
+- Use incremental training where possible
+- Parallelize where it makes sense (but start simple)
+
+### RAG System
+- Batch embedding operations
+- Cache frequently accessed retrievals
+- Use appropriate chunk sizes (test and measure)
+
+---
+
+## Security & Secrets
+
+### Never Commit
+- API keys
+- Database passwords
+- Personal data (even synthetic)
+- .env files
+
+### Use Environment Variables
+```python
+import os
+from dotenv import load_dotenv
+
+load_dotenv()
+
+DATABASE_PATH = os.getenv("DATABASE_PATH", "data/warehouse/analytics.duckdb")
+MLFLOW_TRACKING_URI = os.getenv("MLFLOW_TRACKING_URI", "mlflow/mlruns")
+```
+
+---
+
+## AI Assistant Guidelines
+
+When working with AI assistants (like Cursor):
+
+### Do
+- Provide context about the project structure
+- Ask for explanations with code
+- Request tests alongside implementations
+- Review and understand generated code
+
+### Don't
+- Accept code without understanding it
+- Skip testing AI-generated code
+- Ignore type hints and documentation
+- Copy-paste without reading
+
+### Code Review Checklist
+- [ ] Does it follow the naming conventions?
+- [ ] Are there appropriate tests?
+- [ ] Is error handling in place?
+- [ ] Are type hints included?
+- [ ] Is the code documented?
+- [ ] Does it integrate with existing patterns?
